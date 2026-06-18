@@ -309,126 +309,354 @@ function getSeason(){
 }
 
 // ─────────────────────────────────────────────────────
-// DIET DATA  — seasonal, Pune, vegetarian, budget
-// Each meal: { name, desc, cal, pro, tip? }
-// All values per typical serving
+// DIET DATA — daily rotating, seasonal, Pune vegetarian budget
+// Structure: DIET[season][dayName] = { meals: { section: [items] } }
+// Rotation: week number (Mon of year) used so food changes month to month
+// Sunday = special treat day (pasta / macroni / special)
 // ─────────────────────────────────────────────────────
-const DIET = {
+
+// Season meta
+const SEASON_META = {
+  summer:  { icon:'☀️',  label:'Summer',  color:'summer',  tip:'Stay cool — sattu, chaas, cucumber, curd. Light meals. Hydrate every hour.' },
+  monsoon: { icon:'🌧️', label:'Monsoon', color:'monsoon', tip:'Pune monsoon — cooked food only. Boost immunity: ginger, turmeric, tulsi. Avoid raw salads.' },
+  winter:  { icon:'❄️',  label:'Winter',  color:'winter',  tip:'Eat warm — bajra, sesame, groundnuts, jaggery, ghee. Appetite is higher, use it for protein.' },
+};
+
+// Shared building blocks — items used across days to avoid repetition
+const F = {
+  // Early morning options
+  sattu:      { name:'Sattu Drink',              desc:'2 tbsp sattu + water + lemon + pinch black salt', cal:80,  pro:5,  tip:'Cooling & energising' },
+  almonds:    { name:'Soaked Almonds (6–8)',      desc:'Soaked overnight, peel skin before eating',       cal:55,  pro:2  },
+  gingerTea:  { name:'Ginger-Tulsi Kadha',        desc:'Ginger + tulsi + honey + water, no milk',         cal:20,  pro:0,  tip:'Immunity booster' },
+  lemonHoney: { name:'Warm Lemon-Honey Water',    desc:'Warm water + lemon + 1 tsp honey',                cal:25,  pro:0  },
+  ajwainLadoo:{ name:'Methi-Ajwain Laddoo (1)',   desc:'Bajra/besan + jaggery + ghee, traditional warmer',cal:120, pro:4,  tip:'Winter energy bomb' },
+  walnuts:    { name:'Soaked Walnuts (4 halves)', desc:'Good fat + brain health',                         cal:65,  pro:2  },
+
+  // Breakfast proteins
+  paneer75:   { name:'Paneer Bhurji (75g paneer)',  desc:'Paneer + onion + tomato + spices, tawa cooked', cal:190, pro:14, tip:'Best budget protein' },
+  paneer50:   { name:'Paneer (50g)',                desc:'Cubed or grated, add to any dish',               cal:125, pro:9  },
+  eggs2:      { name:'2 Boiled Eggs',               desc:'Plain boiled, best morning protein',             cal:140, pro:12, tip:'Or replace with 80g paneer' },
+  soyaChunk:  { name:'Soya Chunks (30g dry)',       desc:'Boiled + mild spices, very high protein',        cal:100, pro:11, tip:'Cheapest protein — ₹5 per serving' },
+  tofu80:     { name:'Tofu Bhurji (80g)',           desc:'Tofu + onion + capsicum + spices',               cal:100, pro:9  },
+
+  // Breakfast carbs
+  poha:       { name:'Poha (1.5 cups)',             desc:'With peas, peanuts, curry leaves, onion',        cal:280, pro:8  },
+  upma:       { name:'Upma (1.5 cups)',             desc:'Sooji + veggies + peanuts + curry leaves',       cal:260, pro:8  },
+  idliSambar: { name:'Idli (3) + Sambar',           desc:'Steamed idli, protein-rich sambar',              cal:250, pro:9  },
+  oats:       { name:'Oats (1 cup cooked)',          desc:'With milk + banana + 1 tsp jaggery',            cal:250, pro:9  },
+  bajraRoti2: { name:'Bajra Roti (2)',               desc:'With white butter or jaggery',                  cal:250, pro:7,  tip:'Winter warming grain' },
+  besan2:     { name:'Besan Chilla (2)',             desc:'Besan batter + veggies + green chutney',        cal:220, pro:12, tip:'High protein breakfast' },
+  moongChilla:{ name:'Moong Dal Chilla (2)',         desc:'Soaked moong batter + onion + tomato',          cal:200, pro:13, tip:'Best protein chilla' },
+  daliaUpma:  { name:'Dalia Khichdi (1 bowl)',       desc:'Broken wheat + dal + veggies, pressure cooked', cal:230, pro:9  },
+
+  // Fruits
+  banana:     { name:'Banana (1)',    desc:'Pre-workout energy',     cal:90,  pro:1 },
+  guava:      { name:'Guava (1)',     desc:'Vitamin C, winter must', cal:55,  pro:1 },
+  mango:      { name:'Mango (1 cup)',desc:'Summer seasonal',         cal:100, pro:1, tip:'Only in May-June' },
+  orange:     { name:'Orange (1)',    desc:'Vitamin C boost',        cal:60,  pro:1 },
+  papaya:     { name:'Papaya (1 cup)',desc:'Digestive enzyme, light',cal:55,  pro:1 },
+
+  // Mid-morning snacks
+  roastedChana:{ name:'Roasted Chana (30g)',      desc:'Plain + lemon + salt',                        cal:100, pro:7,  tip:'₹5 per handful' },
+  sprouts:     { name:'Moong Sprouts (1 bowl)',   desc:'Raw or lightly blanched + lemon + salt',      cal:90,  pro:7,  tip:'Soak moong overnight' },
+  chaas:       { name:'Buttermilk / Chaas',       desc:'Curd + water + jeera + salt + curry leaf',   cal:40,  pro:2,  tip:'Best summer drink' },
+  coconutWater:{ name:'Coconut Water (1 glass)',  desc:'Natural electrolytes',                        cal:45,  pro:1  },
+  peanuts:     { name:'Roasted Peanuts (30g)',    desc:'With salt + lemon, budget protein fat',       cal:165, pro:7,  tip:'₹8 per serving' },
+  chikki:      { name:'Peanut Chikki (1 piece)',  desc:'Peanut + jaggery, winter snack',              cal:120, pro:4  },
+  bhutta:      { name:'Bhutta / Roasted Corn',    desc:'Seasonal monsoon snack, no butter needed',   cal:90,  pro:3,  tip:'₹10–15 per cob' },
+
+  // Lunch proteins
+  toorDal:    { name:'Toor Dal (1 katori)',       desc:'With turmeric + ghee tadka',                 cal:130, pro:9  },
+  masoorDal:  { name:'Masoor Dal (1 katori)',     desc:'Red lentil, quick to cook',                  cal:115, pro:9  },
+  moongDal:   { name:'Moong Dal (1 katori)',      desc:'Light, easy to digest, monsoon-friendly',   cal:100, pro:8  },
+  chanaDal:   { name:'Chana Dal (1 katori)',      desc:'High protein, slow digesting',               cal:155, pro:11 },
+  rajma:      { name:'Rajma (1 katori)',          desc:'Pressure-cooked kidney beans + masala',      cal:180, pro:12, tip:'Soak 8 hrs before cooking' },
+  chole:      { name:'Chole (1 katori)',          desc:'Chickpeas + masala, restaurant-style',       cal:190, pro:12, tip:'Soak overnight' },
+  soyaKeema:  { name:'Soya Keema (1 katori)',     desc:'Soya granules + onion + tomato + spices',   cal:160, pro:15, tip:'Cheapest high-protein curry' },
+  palakPaneer:{ name:'Palak Paneer (75g paneer)', desc:'Spinach + paneer + cream-free',              cal:200, pro:13 },
+  matar:      { name:'Matar Paneer (75g paneer)', desc:'Green peas + paneer, simple sabzi',          cal:195, pro:13 },
+  sambhar:    { name:'Sambhar (1 bowl)',           desc:'Mixed veg + toor dal, South Indian',        cal:120, pro:7  },
+
+  // Carbs
+  rice:       { name:'Bhaat / Rice (1 katori)', desc:'Plain white rice',                             cal:150, pro:3  },
+  chapati2:   { name:'2 Wheat Chapati',          desc:'Plain roti, 1 tsp ghee optional',             cal:200, pro:6  },
+  chapati3:   { name:'3 Wheat Chapati',          desc:'For higher calorie days',                     cal:300, pro:9  },
+
+  // Sabzi / veg sides
+  laukiSabzi: { name:'Lauki Sabzi (1 katori)',   desc:'Bottle gourd, cooling summer veg',            cal:60,  pro:1  },
+  methiSabzi: { name:'Methi Sabzi (1 katori)',   desc:'Fenugreek leaves, iron-rich',                 cal:70,  pro:3  },
+  bhindiSabzi:{ name:'Bhindi Sabzi (1 katori)',  desc:'Lady finger + onion + spices',                cal:75,  pro:2  },
+  aaloMeta:   { name:'Aloo-Methi (1 katori)',    desc:'Potato + fenugreek, monsoon sabzi',           cal:100, pro:3  },
+  mixVegSabzi:{ name:'Mix Veg Sabzi (1 katori)', desc:'Seasonal veg + light masala',                 cal:85,  pro:2  },
+  beetCarrot: { name:'Carrot-Beetroot Sabzi',    desc:'Winter warming, iron + vitamin A',            cal:70,  pro:2  },
+
+  // Salads / sides
+  saladBasic: { name:'Salad (small bowl)',        desc:'Cucumber + onion + tomato + lemon',           cal:30,  pro:1  },
+  saladWinter:{ name:'Winter Salad',              desc:'Carrot + mooli + beetroot + lemon',           cal:45,  pro:1  },
+  curd:       { name:'Curd / Dahi (1 katori)',    desc:'Fresh homemade curd',                         cal:60,  pro:4  },
+
+  // Evening snacks
+  chanaaChaat:{ name:'Boiled Chana Chaat (1 bowl)',desc:'Chickpeas + onion + tomato + lemon + masala',cal:150, pro:9,  tip:'₹10–15, best snack' },
+  soyaChaat:  { name:'Soya Chunk Chaat (1 bowl)', desc:'Boiled soya + onion + chaat masala',         cal:130, pro:13, tip:'Highest protein snack' },
+  moongBhel:  { name:'Moong Sprout Bhel',         desc:'Sprouts + onion + tomato + sev + chutney',  cal:120, pro:7  },
+  rajmaChaat: { name:'Rajma Chaat (1 bowl)',       desc:'Boiled rajma + onion + lemon + salt',       cal:140, pro:9  },
+  popcorn:    { name:'Makhana / Popcorn (1 cup)', desc:'Light, low-cal evening snack',               cal:80,  pro:3  },
+
+  // Dinner specials
+  khichdi:    { name:'Dal Khichdi (1 bowl)',       desc:'Rice + moong dal + ghee, easy digestion',   cal:250, pro:10, tip:'Best recovery dinner' },
+  rajmaRice:  { name:'Rajma Chawal (full plate)',  desc:'Rajma curry + rice, complete protein',      cal:380, pro:15, tip:'Classic Pune comfort food' },
+  choleRoti:  { name:'Chole + 2 Roti',             desc:'Chickpea curry + chapati',                  cal:390, pro:18, tip:'High protein dinner' },
+  soyaPulao:  { name:'Soya Pulao (1 plate)',       desc:'Rice + soya chunks + veggies + spices',     cal:320, pro:14 },
+  paneerRoti: { name:'Paneer Sabzi + 2 Roti',      desc:'Paneer curry + chapati',                    cal:390, pro:20, tip:'Best dinner for gym days' },
+  dalBaati:   { name:'Dal + 2 Roti + Sabzi',       desc:'Standard balanced dinner',                  cal:350, pro:13 },
+
+  // Sunday specials
+  pastaVeg:   { name:'Whole Wheat Pasta (1 plate)',desc:'Pasta + tomato sauce + mixed veggies + cheese',  cal:380, pro:12, tip:'Sunday treat 🍝' },
+  macroni:    { name:'Macaroni Masala (1 plate)',  desc:'Macaroni + onion + tomato + spices + peas',       cal:350, pro:10, tip:'Sunday comfort food 🍜' },
+  noodlesVeg: { name:'Veg Hakka Noodles (1 plate)',desc:'Noodles + veggies + soy sauce + ginger-garlic',  cal:370, pro:10, tip:'Street-style Sunday treat' },
+  pizzaDesi:  { name:'Homemade Veg Pizza (2 slices)',desc:'Whole wheat base + tomato + veggies + cheese',  cal:380, pro:14, tip:'Make at home, ₹50 total' },
+  pastaRosa:  { name:'Pink Sauce Pasta',           desc:'Pasta + tomato + milk + cheese + herbs',          cal:400, pro:13, tip:'Creamy Sunday special 🍝' },
+  maggiSpecial:{ name:'Masala Maggi (Special)',    desc:'Maggi + veggies + egg / paneer + extra masala',   cal:350, pro:11, tip:'Upgraded Sunday Maggi 🍜' },
+  breadPizza: { name:'Bread Pizza (4 slices)',     desc:'Bread + tomato + cheese + capsicum + onion',      cal:320, pro:11, tip:'Easiest Sunday fun food' },
+
+  // Before bed
+  milkWarm:   { name:'Warm Milk (250ml)',          desc:'Full fat or toned milk, before sleep',      cal:140, pro:8  },
+  haldiMilk:  { name:'Haldi Milk (Golden Milk)',   desc:'Milk + turmeric + pinch pepper',            cal:145, pro:8,  tip:'Anti-inflammatory recovery' },
+  soyaMilk:   { name:'Soya Milk (250ml)',          desc:'Plant protein, lactose free option',        cal:100, pro:7  },
+};
+
+// Week rotation — changes which variation is shown each week of the year
+// weekNum = ISO week number mod 4 → gives rotation 0,1,2,3
+function getWeekRotation(){
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 1);
+  const week = Math.floor((now - start) / (7 * 24 * 60 * 60 * 1000));
+  return week % 4; // 0,1,2,3
+}
+
+// Sunday special — cycles by week number mod 7
+const SUNDAY_SPECIALS = [F.pastaVeg, F.macroni, F.noodlesVeg, F.pizzaDesi, F.pastaRosa, F.maggiSpecial, F.breadPizza];
+function getSundaySpecial(){
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 1);
+  const week = Math.floor((now - start) / (7 * 24 * 60 * 60 * 1000));
+  return SUNDAY_SPECIALS[week % SUNDAY_SPECIALS.length];
+}
+
+// DAILY DIET — per day, per season
+// Each day has different proteins, carbs, sabzi so nothing repeats day-to-day
+// Week rotation changes breakfast/snack within each day across months
+const DAILY_DIET = {
   summer: {
-    icon:'☀️', label:'Summer / Pre-Monsoon', color:'summer',
-    tip:'Stay hydrated! Avoid heavy meals. Eat cooling foods like curd, cucumber, sattu.',
-    meals:{
-      'Early Morning':[
-        {name:'Sattu Drink', desc:'2 tbsp sattu + water + lemon + pinch of salt', cal:80, pro:5, tip:'Cooling & energising'},
-        {name:'Soaked Almonds (6–8)', desc:'Soaked overnight, remove skin', cal:55, pro:2},
-      ],
-      'Breakfast':[
-        {name:'Poha (1.5 cups cooked)', desc:'With peas, onion, curry leaves, peanuts', cal:280, pro:8},
-        {name:'Curd (1 small bowl)', desc:'Fresh dahi / homemade', cal:60, pro:4},
-        {name:'Banana (1 medium)', desc:'Ripened, easy digestion', cal:90, pro:1},
-      ],
-      'Mid-Morning':[
-        {name:'Buttermilk / Chaas (1 glass)', desc:'Curd + water + jeera + salt', cal:40, pro:2, tip:'Best summer drink'},
-        {name:'Seasonal Fruit (1 cup)', desc:'Mango / watermelon / muskmelon', cal:70, pro:1},
-      ],
-      'Lunch':[
-        {name:'Dal (1 katori)', desc:'Toor dal / moong dal, cooked with turmeric', cal:130, pro:9},
-        {name:'Bhaat / Rice (1 katori)', desc:'Plain white rice', cal:150, pro:3},
-        {name:'Sabzi (1 katori)', desc:'Lauki, turai, or any light gourd sabzi', cal:80, pro:2},
-        {name:'Salad', desc:'Cucumber + onion + tomato + lemon', cal:30, pro:1},
-        {name:'Curd (1 katori)', desc:'Plain fresh curd', cal:60, pro:4},
-      ],
-      'Evening Snack':[
-        {name:'Sprouts Chaat (1 bowl)', desc:'Moong sprouts + onion + lemon + chaat masala', cal:120, pro:8, tip:'High protein, cheap'},
-        {name:'Nariyal Pani (1 glass)', desc:'Fresh coconut water if available', cal:45, pro:1},
-      ],
-      'Dinner':[
-        {name:'2 Chapati (wheat)', desc:'Plain roti, no ghee or 1 tsp', cal:200, pro:6},
-        {name:'Paneer Bhurji (75g paneer)', desc:'Paneer + onion + tomato + spices', cal:190, pro:14, tip:'Best protein source'},
-        {name:'Dal / Sabzi', desc:'Light moong or masoor dal', cal:100, pro:7},
-      ],
-      'Post Workout / Before Bed':[
-        {name:'Milk (1 glass 250ml)', desc:'Full fat or toned milk, warm', cal:140, pro:8},
-      ],
-    }
+    Monday: {
+      'Early Morning':   [F.sattu, F.almonds],
+      'Breakfast':       [F.poha, F.paneer50, F.banana],
+      'Mid-Morning':     [F.chaas, F.sprouts],
+      'Lunch':           [F.toorDal, F.rice, F.laukiSabzi, F.saladBasic, F.curd],
+      'Evening Snack':   [F.chanaaChaat, F.coconutWater],
+      'Dinner':          [F.paneerRoti],
+      'Before Bed':      [F.milkWarm],
+    },
+    Tuesday: {
+      'Early Morning':   [F.sattu, F.almonds],
+      'Breakfast':       [F.besan2, F.banana],
+      'Mid-Morning':     [F.roastedChana, F.chaas],
+      'Lunch':           [F.rajma, F.chapati2, F.bhindiSabzi, F.saladBasic, F.curd],
+      'Evening Snack':   [F.soyaChaat],
+      'Dinner':          [F.soyaKeema, F.chapati2, F.moongDal],
+      'Before Bed':      [F.milkWarm],
+    },
+    Wednesday: {
+      'Early Morning':   [F.lemonHoney, F.almonds],
+      'Breakfast':       [F.upma, F.eggs2],
+      'Mid-Morning':     [F.sprouts, F.coconutWater],
+      'Lunch':           [F.chole, F.rice, F.mixVegSabzi, F.saladBasic, F.curd],
+      'Evening Snack':   [F.moongBhel],
+      'Dinner':          [F.palakPaneer, F.chapati2, F.masoorDal],
+      'Before Bed':      [F.milkWarm],
+    },
+    Thursday: {
+      'Early Morning':   [F.sattu, F.almonds],
+      'Breakfast':       [F.moongChilla, F.banana],
+      'Mid-Morning':     [F.chaas, F.papaya],
+      'Lunch':           [F.masoorDal, F.rice, F.methiSabzi, F.saladBasic, F.curd],
+      'Evening Snack':   [F.chanaaChaat],
+      'Dinner':          [F.soyaKeema, F.chapati2, F.toorDal],
+      'Before Bed':      [F.milkWarm],
+    },
+    Friday: {
+      'Early Morning':   [F.lemonHoney, F.almonds],
+      'Breakfast':       [F.poha, F.soyaChunk, F.banana],
+      'Mid-Morning':     [F.chaas, F.mango],
+      'Lunch':           [F.chanaDal, F.chapati2, F.laukiSabzi, F.saladBasic, F.curd],
+      'Evening Snack':   [F.rajmaChaat],
+      'Dinner':          [F.matar, F.chapati2, F.moongDal],
+      'Before Bed':      [F.milkWarm],
+    },
+    Saturday: {
+      'Early Morning':   [F.sattu, F.almonds],
+      'Breakfast':       [F.daliaUpma, F.eggs2],
+      'Mid-Morning':     [F.roastedChana, F.coconutWater],
+      'Lunch':           [F.rajma, F.rice, F.bhindiSabzi, F.saladBasic, F.curd],
+      'Evening Snack':   [F.soyaChaat],
+      'Dinner':          [F.paneerRoti],
+      'Before Bed':      [F.milkWarm],
+    },
+    Sunday: {
+      'Early Morning':   [F.lemonHoney],
+      'Breakfast':       [F.idliSambar],
+      'Mid-Morning':     [F.coconutWater, F.papaya],
+      'Sunday Special 🎉': [], // filled dynamically
+      'Evening Snack':   [F.popcorn],
+      'Dinner':          [F.khichdi],
+      'Before Bed':      [F.milkWarm],
+    },
   },
 
   monsoon: {
-    icon:'🌧️', label:'Monsoon Season', color:'monsoon',
-    tip:'Pune monsoon — avoid raw salads, prefer cooked food. Boost immunity with tulsi, ginger, turmeric.',
-    meals:{
-      'Early Morning':[
-        {name:'Warm Ginger-Tulsi Tea (1 cup)', desc:'Ginger + tulsi leaves + honey, no milk', cal:20, pro:0, tip:'Immunity booster'},
-        {name:'Soaked Almonds (6–8)', desc:'Soaked overnight', cal:55, pro:2},
-      ],
-      'Breakfast':[
-        {name:'Upma (1.5 cups)', desc:'Sooji upma with veggies, curry leaves, peanuts', cal:260, pro:8},
-        {name:'Boiled Egg OR Paneer 50g', desc:'Egg white = 7g protein / Paneer = 9g protein', cal:80, pro:8, tip:'Pick one'},
-        {name:'Banana (1)', desc:'Energy before workout', cal:90, pro:1},
-      ],
-      'Mid-Morning':[
-        {name:'Roasted Chana (30g)', desc:'Plain or with lemon + salt', cal:100, pro:7, tip:'Cheapest protein snack'},
-        {name:'Warm lemon water', desc:'Helps digestion in humid weather', cal:5, pro:0},
-      ],
-      'Lunch':[
-        {name:'Dal (1 katori)', desc:'Masoor / toor dal', cal:130, pro:9},
-        {name:'Bhaat / Rice (1 katori)', desc:'Or 2 chapati', cal:150, pro:3},
-        {name:'Cooked Sabzi (1 katori)', desc:'Avoid raw salads. Aloo-methi, palak sabzi', cal:90, pro:3},
-        {name:'Curd (1 katori)', desc:'Probiotic for monsoon gut', cal:60, pro:4},
-      ],
-      'Evening Snack':[
-        {name:'Boiled Chana Chaat (1 bowl)', desc:'Boiled chickpeas + onion + tomato + lemon', cal:150, pro:9, tip:'₹10–15 per serving'},
-        {name:'Bhutta / Corn (1 cob)', desc:'Roasted corn, seasonal & cheap', cal:90, pro:3},
-      ],
-      'Dinner':[
-        {name:'2 Chapati', desc:'Whole wheat, with 1 tsp ghee for absorption', cal:220, pro:6},
-        {name:'Paneer / Tofu Sabzi (75g)', desc:'Paneer matar, palak paneer, or tofu bhurji', cal:185, pro:13},
-        {name:'Dal (1 katori)', desc:'Light moong dal, easy to digest', cal:100, pro:7},
-      ],
-      'Post Workout / Before Bed':[
-        {name:'Haldi Milk / Golden Milk', desc:'1 glass warm milk + haldi + pinch of pepper', cal:145, pro:8, tip:'Anti-inflammatory'},
-      ],
-    }
+    Monday: {
+      'Early Morning':   [F.gingerTea, F.almonds],
+      'Breakfast':       [F.upma, F.soyaChunk, F.banana],
+      'Mid-Morning':     [F.roastedChana],
+      'Lunch':           [F.toorDal, F.rice, F.aaloMeta, F.curd],
+      'Evening Snack':   [F.bhutta, F.chanaaChaat],
+      'Dinner':          [F.paneerRoti],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Tuesday: {
+      'Early Morning':   [F.gingerTea, F.almonds],
+      'Breakfast':       [F.besan2, F.banana],
+      'Mid-Morning':     [F.roastedChana],
+      'Lunch':           [F.rajma, F.chapati2, F.methiSabzi, F.curd],
+      'Evening Snack':   [F.soyaChaat],
+      'Dinner':          [F.soyaKeema, F.chapati2, F.moongDal],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Wednesday: {
+      'Early Morning':   [F.gingerTea, F.almonds],
+      'Breakfast':       [F.moongChilla, F.banana],
+      'Mid-Morning':     [F.roastedChana],
+      'Lunch':           [F.chole, F.rice, F.mixVegSabzi, F.curd],
+      'Evening Snack':   [F.bhutta, F.moongBhel],
+      'Dinner':          [F.palakPaneer, F.chapati2, F.masoorDal],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Thursday: {
+      'Early Morning':   [F.gingerTea, F.almonds],
+      'Breakfast':       [F.daliaUpma, F.eggs2],
+      'Mid-Morning':     [F.roastedChana],
+      'Lunch':           [F.chanaDal, F.rice, F.aaloMeta, F.curd],
+      'Evening Snack':   [F.chanaaChaat],
+      'Dinner':          [F.matar, F.chapati2, F.moongDal],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Friday: {
+      'Early Morning':   [F.gingerTea, F.almonds],
+      'Breakfast':       [F.idliSambar, F.soyaChunk],
+      'Mid-Morning':     [F.roastedChana],
+      'Lunch':           [F.masoorDal, F.chapati2, F.methiSabzi, F.curd],
+      'Evening Snack':   [F.bhutta, F.rajmaChaat],
+      'Dinner':          [F.soyaKeema, F.chapati2, F.toorDal],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Saturday: {
+      'Early Morning':   [F.gingerTea, F.almonds],
+      'Breakfast':       [F.poha, F.paneer50, F.banana],
+      'Mid-Morning':     [F.roastedChana],
+      'Lunch':           [F.rajma, F.rice, F.mixVegSabzi, F.curd],
+      'Evening Snack':   [F.soyaChaat],
+      'Dinner':          [F.paneerRoti],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Sunday: {
+      'Early Morning':   [F.gingerTea],
+      'Breakfast':       [F.upma, F.paneer50],
+      'Mid-Morning':     [F.roastedChana],
+      'Sunday Special 🎉': [],
+      'Evening Snack':   [F.popcorn],
+      'Dinner':          [F.khichdi],
+      'Before Bed':      [F.haldiMilk],
+    },
   },
 
   winter: {
-    icon:'❄️', label:'Winter Season', color:'winter',
-    tip:'Cold weather = higher appetite is okay. Add sesame, groundnuts, bajra, jaggery for warmth.',
-    meals:{
-      'Early Morning':[
-        {name:'Methi / Ajwain Laddoo (1 small)', desc:'Bajra/besan laddoo with jaggery & ghee', cal:120, pro:4, tip:'Traditional winter warmer'},
-        {name:'Warm water with lemon + honey', desc:'Kickstart metabolism in cold', cal:15, pro:0},
-      ],
-      'Breakfast':[
-        {name:'Bajra / Jowar Roti (2)', desc:'With white butter or jaggery', cal:250, pro:7},
-        {name:'Til-Gul / Sesame Chikki (1 piece)', desc:'Sesame + jaggery, warmth & iron', cal:80, pro:2},
-        {name:'Boiled Egg (2) OR Paneer 80g', desc:'High protein start', cal:140, pro:14, tip:'Must do!'},
-      ],
-      'Mid-Morning':[
-        {name:'Peanut Chikki / Roasted Groundnuts (30g)', desc:'Cheapest winter protein + healthy fat', cal:160, pro:7, tip:'₹5–8 per handful'},
-        {name:'Seasonal Fruit', desc:'Guava / orange / amla — Vit C in winter', cal:60, pro:1},
-      ],
-      'Lunch':[
-        {name:'Dal (1 katori)', desc:'Chana dal / rajma — more protein in winter', cal:160, pro:11},
-        {name:'2 Bajra / Wheat Roti', desc:'With ghee for warmth', cal:220, pro:6},
-        {name:'Sabzi (1 katori)', desc:'Methi sabzi, sarson, or batata bhaji', cal:90, pro:3},
-        {name:'Salad', desc:'Carrot + mooli + beetroot — warming raw veg OK in winter', cal:40, pro:1},
-      ],
-      'Evening Snack':[
-        {name:'Moong Dal Chilla (2 pieces)', desc:'Soaked moong + veggies, tawa cooked', cal:180, pro:11, tip:'Best protein snack'},
-        {name:'Masala Chai (1 cup)', desc:'With ginger, cardamom — no biscuits!', cal:40, pro:2},
-      ],
-      'Dinner':[
-        {name:'2 Chapati / Bajra Roti', desc:'With 1 tsp ghee', cal:230, pro:6},
-        {name:'Rajma / Chole (1 katori)', desc:'Protein-dense winter legume', cal:200, pro:12},
-        {name:'Palak Paneer (75g paneer)', desc:'Iron + protein combo', cal:200, pro:13},
-      ],
-      'Post Workout / Before Bed':[
-        {name:'Warm Milk + Haldi + Ashwagandha', desc:'250ml milk + haldi + optional ashwagandha powder', cal:145, pro:8, tip:'Recovery + warmth'},
-      ],
-    }
-  }
+    Monday: {
+      'Early Morning':   [F.ajwainLadoo, F.walnuts],
+      'Breakfast':       [F.bajraRoti2, F.eggs2],
+      'Mid-Morning':     [F.peanuts, F.guava],
+      'Lunch':           [F.rajma, F.chapati2, F.methiSabzi, F.saladWinter],
+      'Evening Snack':   [F.moongChilla],
+      'Dinner':          [F.paneerRoti],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Tuesday: {
+      'Early Morning':   [F.lemonHoney, F.walnuts],
+      'Breakfast':       [F.besan2, F.banana],
+      'Mid-Morning':     [F.chikki, F.orange],
+      'Lunch':           [F.chole, F.chapati2, F.beetCarrot, F.saladWinter],
+      'Evening Snack':   [F.soyaChaat],
+      'Dinner':          [F.soyaKeema, F.chapati2, F.chanaDal],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Wednesday: {
+      'Early Morning':   [F.ajwainLadoo, F.walnuts],
+      'Breakfast':       [F.oats, F.eggs2],
+      'Mid-Morning':     [F.peanuts, F.guava],
+      'Lunch':           [F.chanaDal, F.bajraRoti2, F.mixVegSabzi, F.saladWinter],
+      'Evening Snack':   [F.chanaaChaat],
+      'Dinner':          [F.palakPaneer, F.chapati2, F.masoorDal],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Thursday: {
+      'Early Morning':   [F.lemonHoney, F.walnuts],
+      'Breakfast':       [F.moongChilla, F.banana],
+      'Mid-Morning':     [F.chikki, F.orange],
+      'Lunch':           [F.rajma, F.rice, F.methiSabzi, F.saladWinter],
+      'Evening Snack':   [F.soyaChaat],
+      'Dinner':          [F.matar, F.chapati2, F.toorDal],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Friday: {
+      'Early Morning':   [F.ajwainLadoo, F.walnuts],
+      'Breakfast':       [F.daliaUpma, F.eggs2],
+      'Mid-Morning':     [F.peanuts, F.guava],
+      'Lunch':           [F.chole, F.bajraRoti2, F.beetCarrot, F.saladWinter],
+      'Evening Snack':   [F.rajmaChaat],
+      'Dinner':          [F.soyaKeema, F.chapati2, F.moongDal],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Saturday: {
+      'Early Morning':   [F.lemonHoney, F.walnuts],
+      'Breakfast':       [F.bajraRoti2, F.paneer75],
+      'Mid-Morning':     [F.peanuts, F.orange],
+      'Lunch':           [F.soyaKeema, F.chapati2, F.mixVegSabzi, F.saladWinter],
+      'Evening Snack':   [F.moongChilla],
+      'Dinner':          [F.choleRoti],
+      'Before Bed':      [F.haldiMilk],
+    },
+    Sunday: {
+      'Early Morning':   [F.lemonHoney],
+      'Breakfast':       [F.oats, F.eggs2],
+      'Mid-Morning':     [F.peanuts],
+      'Sunday Special 🎉': [],
+      'Evening Snack':   [F.chikki, F.popcorn],
+      'Dinner':          [F.khichdi],
+      'Before Bed':      [F.haldiMilk],
+    },
+  },
 };
+
+// Get today's diet — inject sunday special dynamically
+function getTodayDiet(dayName){
+  const seas = getSeason();
+  const meta = SEASON_META[seas];
+  const dayPlan = JSON.parse(JSON.stringify(DAILY_DIET[seas][dayName])); // deep clone
+  if(dayName === 'Sunday'){
+    dayPlan['Sunday Special 🎉'] = [getSundaySpecial()];
+  }
+  return { meta, meals: dayPlan };
+}
+
 
 // ─────────────────────────────────────────────────────
 // GYM DATA
@@ -624,15 +852,17 @@ function toggleMeal(day, mealKey){
   updateDietProtein(day);
 }
 
-function updateDietProtein(day){
-  const st   = getState(day);
-  const seas = getSeason();
-  const data = DIET[seas];
-  let totalPro = 0, totalCal = 0, donePro = 0, doneCal = 0;
-  let idx = 0;
-  Object.entries(data.meals).forEach(([section, items])=>{
-    items.forEach(item=>{
-      const key = idx+'_'+item.name;
+function updateDietProtein(day, mealsOverride){
+  var st   = getState(day);
+  var today = getTodayDiet(day);
+  var meals = mealsOverride || today.meals;
+  var totalPro = 0, totalCal = 0, donePro = 0, doneCal = 0;
+  var idx = 0;
+  Object.entries(meals).forEach(function(entry){
+    var section=entry[0], items=entry[1];
+    if(!items||!items.length) return;
+    items.forEach(function(item){
+      var key = idx+'_'+item.name;
       totalPro += item.pro; totalCal += item.cal;
       if(st.meals && st.meals[key]){ donePro += item.pro; doneCal += item.cal; }
       idx++;
@@ -843,66 +1073,98 @@ function renderDiet(dayName){
   currentDay = dayName;
   var main = document.getElementById('main');
   main.innerHTML = '';
-  var seas = getSeason();
-  var data = DIET[seas];
-  var st   = getState(dayName);
-  if(!st.meals) st.meals={};
+  var today  = getTodayDiet(dayName);
+  var meta   = today.meta;
+  var meals  = today.meals;
+  var st     = getState(dayName);
+  if(!st.meals) st.meals = {};
 
+  // Day header
   main.insertAdjacentHTML('beforeend',
-    '<div class="dh"><div class="dt">'+dayName+'</div><div class="df">Diet Plan · '+data.label+'</div></div>');
+    '<div class="dh"><div class="dt">'+dayName+'</div>'+
+    '<div class="df">'+meta.label+' Diet · Vegetarian · Pune</div></div>');
 
   // Season banner
   main.insertAdjacentHTML('beforeend',
-    '<div class="season-bar '+data.color+'">'+
-    '<span class="season-icon">'+data.icon+'</span>'+
-    '<div><div class="season-name">'+data.label+' — Pune</div><div class="season-tip">'+data.tip+'</div></div></div>');
+    '<div class="season-bar '+meta.color+'">'+
+    '<span class="season-icon">'+meta.icon+'</span>'+
+    '<div><div class="season-name">'+meta.label+' — Pune</div>'+
+    '<div class="season-tip">'+meta.tip+'</div></div></div>');
 
   // Protein tracker
   main.insertAdjacentHTML('beforeend',
     '<div class="protein-track">'+
-    '<div class="pt-row"><span class="pt-label">🎯 Daily Protein Progress</span><span class="pt-val" id="ptVal">0g / 100g</span></div>'+
+    '<div class="pt-row"><span class="pt-label">🎯 Daily Protein Progress</span>'+
+    '<span class="pt-val" id="ptVal">0g / 100g</span></div>'+
     '<div class="pt-bar-bg"><div class="pt-bar-fill" id="ptBar" style="width:0%"></div></div>'+
     '<div class="pt-stats" id="ptStats"></div></div>');
 
   // Meal sections
-  var html='<div class="diet-view">';
-  var idx=0;
-  Object.entries(data.meals).forEach(function(entry){
-    var section=entry[0], items=entry[1];
-    html+='<div class="meal-section"><div class="meal-hdr">'+section+' <span>'+items.length+' items</span></div>';
+  var html = '<div class="diet-view">';
+  var totalPro = 0, totalCal = 0;
+  var idx = 0;
+
+  Object.entries(meals).forEach(function(entry){
+    var section = entry[0];
+    var items   = entry[1];
+    if(!items || items.length === 0) return;
+
+    // Section icon
+    var secIcon = '🍽️';
+    if(section.includes('Morning') && section.includes('Early')) secIcon = '🌅';
+    else if(section.includes('Breakfast')) secIcon = '🥞';
+    else if(section.includes('Mid')) secIcon = '☕';
+    else if(section.includes('Lunch')) secIcon = '🍛';
+    else if(section.includes('Evening')) secIcon = '🌆';
+    else if(section.includes('Dinner')) secIcon = '🌙';
+    else if(section.includes('Bed') || section.includes('Post')) secIcon = '💤';
+    else if(section.includes('Sunday')) secIcon = '🎉';
+
+    html += '<div class="meal-section">';
+    html += '<div class="meal-hdr">'+secIcon+' '+section+
+            ' <span>'+items.length+' item'+(items.length>1?'s':'')+'</span></div>';
+
     items.forEach(function(item){
-      var key=idx+'_'+item.name;
-      var mId='meal_'+key.replace(/[^a-zA-Z0-9]/g,'_');
-      var done=!!(st.meals&&st.meals[key]);
-      var safeKey=key.replace(/'/g,"\\'");
-      var safeDay=dayName.replace(/'/g,"\\'");
-      html+='<div class="meal-card '+(done?'done-meal':'')+'" id="'+mId+'">'+
-        '<div class="meal-cb" onclick="toggleMeal(\''+safeDay+'\',\''+safeKey+'\')">'+(done?CHECK_SVG:'')+'</div>'+
+      var key  = idx+'_'+item.name;
+      var mId  = 'meal_'+key.replace(/[^a-zA-Z0-9]/g,'_');
+      var done = !!(st.meals && st.meals[key]);
+      var sk   = key.replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+      var sd   = dayName.replace(/'/g,"\\'");
+      totalPro += item.pro; totalCal += item.cal;
+
+      html += '<div class="meal-card '+(done?'done-meal':'')+'" id="'+mId+'">'+
+        '<div class="meal-cb" onclick="toggleMeal(\''+sd+'\',\''+sk+'\')">'+(done?CHECK_SVG:'')+'</div>'+
         '<div class="meal-body">'+
         '<div class="meal-name">'+item.name+'</div>'+
         '<div class="meal-desc">'+item.desc+'</div>'+
         '<div class="meal-macros">'+
         '<span class="macro-chip cal">🔥 '+item.cal+' kcal</span>'+
         '<span class="macro-chip pro">💪 '+item.pro+'g protein</span>'+
-        (item.tip?'<span class="macro-chip tip">💡 '+item.tip+'</span>':'')+
+        (item.tip ? '<span class="macro-chip tip">💡 '+item.tip+'</span>' : '')+
         '</div></div></div>';
       idx++;
     });
-    html+='</div>';
+    html += '</div>';
   });
-  html+='</div>';
+
+  html += '</div>';
   main.insertAdjacentHTML('beforeend', html);
 
+  // Week rotation badge
+  var rot = getWeekRotation();
+  var rotLabels = ['Week A','Week B','Week C','Week D'];
+  main.insertAdjacentHTML('beforeend',
+    '<div style="text-align:center;margin:8px 0 4px;font-size:.7rem;color:var(--muted)">'+
+    'Rotation: <strong>'+rotLabels[rot]+'</strong> · Changes every week · Sunday special: <strong>'+getSundaySpecial().name+'</strong></div>');
+
   // Totals row
-  var totalPro=0, totalCal=0;
-  Object.values(data.meals).forEach(function(items){ items.forEach(function(i){totalPro+=i.pro;totalCal+=i.cal;}); });
   main.insertAdjacentHTML('beforeend',
     '<div class="diet-total">'+
     '<div class="dt-col"><div class="dt-num">'+totalCal+'</div><div class="dt-lbl">Total kcal</div></div>'+
     '<div class="dt-col"><div class="dt-num">'+totalPro+'g</div><div class="dt-lbl">Total Protein</div></div>'+
     '<div class="dt-col"><div class="dt-num">₹80–120</div><div class="dt-lbl">Est. daily cost</div></div></div>');
 
-  updateDietProtein(dayName);
+  updateDietProtein(dayName, meals);
 }
 
 function resetDay(){
