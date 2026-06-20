@@ -112,6 +112,8 @@ main{max-width:700px;margin:0 auto;padding:18px 14px 20px}
 .es.wife{background:#f8ddef;color:var(--wife)}
 .es.special{background:#fff0e8;color:var(--accent)}
 .eskip{color:var(--muted);font-size:.78rem;margin-top:4px;display:block}
+.ex-tip{font-size:.7rem;color:var(--muted);margin-top:4px;line-height:1.4;font-style:italic}
+.ec.done .ex-tip{opacity:.5}
 .vid-btn{width:30px;height:30px;border-radius:8px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;-webkit-tap-highlight-color:transparent;transition:all .15s}
 .vid-btn:active{background:var(--lime)}
 .ec.done .vid-btn{opacity:.4}
@@ -173,6 +175,27 @@ main{max-width:700px;margin:0 auto;padding:18px 14px 20px}
 .season-bar.summer .season-tip{color:#bf360c}
 .season-bar.monsoon .season-tip{color:#0d47a1}
 .season-bar.winter .season-tip{color:#1a237e}
+
+/* condition card */
+.cond-card{background:#fef7f0;border:1px solid #f5d0a8;border-radius:var(--r);margin-bottom:14px;overflow:hidden}
+.cond-hdr{display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cond-icon{font-size:1.2rem;flex-shrink:0}
+.cond-title{flex:1;font-size:.82rem;font-weight:700;color:#8a4a1a}
+.cond-chevron{color:#8a4a1a;font-size:.9rem;transition:transform .2s}
+.cond-card.open .cond-chevron{transform:rotate(180deg)}
+.cond-body{max-height:0;overflow:hidden;transition:max-height .3s ease;padding:0 14px}
+.cond-card.open .cond-body{max-height:300px;padding:0 14px 12px}
+.cond-point{font-size:.78rem;color:#7a3f15;line-height:1.6}
+
+/* water tracker */
+.water-track{background:var(--card);border-radius:var(--r);padding:14px 16px;margin-bottom:14px;box-shadow:0 1px 6px rgba(0,0,0,.06)}
+.water-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.water-label{font-size:.8rem;font-weight:700;color:var(--text)}
+.water-val{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:#1565c0}
+.water-glasses{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.glass{aspect-ratio:1;border-radius:6px;background:var(--bg);border:1.5px solid var(--border);cursor:pointer;transition:all .15s;-webkit-tap-highlight-color:transparent}
+.glass.filled{background:#90caf9;border-color:#1565c0}
+.water-hint{font-size:.68rem;color:var(--muted);margin-top:8px;text-align:center}
 
 /* protein tracker */
 .protein-track{background:var(--card);border-radius:var(--r);padding:14px 16px;margin-bottom:16px;box-shadow:0 1px 6px rgba(0,0,0,.06)}
@@ -320,6 +343,31 @@ const SEASON_META = {
   summer:  { icon:'☀️',  label:'Summer',  color:'summer',  tip:'Stay cool — sattu, chaas, cucumber, curd. Light meals. Hydrate every hour.' },
   monsoon: { icon:'🌧️', label:'Monsoon', color:'monsoon', tip:'Pune monsoon — cooked food only. Boost immunity: ginger, turmeric, tulsi. Avoid raw salads.' },
   winter:  { icon:'❄️',  label:'Winter',  color:'winter',  tip:'Eat warm — bajra, sesame, groundnuts, jaggery, ghee. Appetite is higher, use it for protein.' },
+};
+
+// Condition-specific guidance shown on the diet page
+const CONDITION_NOTES = {
+  husband: {
+    icon: '🩺',
+    title: 'Husband — Fatty Liver (Grade 1) + Kidney Stones',
+    points: [
+      'Drink 3–3.5 L water daily — most important step for kidney stones',
+      'Curd/milk is paired with almonds, peanuts in this plan — calcium reduces oxalate absorption',
+      'Protein is spread across the day, not loaded in one meal — protects kidneys while hitting 100g target',
+      'Minimal fried food, minimal added sugar — directly reduces liver fat over time',
+      'Consult your doctor about stone type (calcium oxalate vs uric acid) — diet differs slightly by type',
+    ]
+  },
+  wife: {
+    icon: '🩺',
+    title: 'Wife — PCOS Nutrition Focus',
+    points: [
+      'High fiber + protein at every meal slows sugar spikes — helps insulin resistance',
+      'Cinnamon, fenugreek (methi) included — shown to support insulin sensitivity',
+      'Avoid skipping meals — irregular eating worsens PCOS hormone swings',
+      'Same high-protein plan as husband — protein is equally important for PCOS muscle + metabolism',
+    ]
+  }
 };
 
 // Shared building blocks — items used across days to avoid repetition
@@ -659,100 +707,152 @@ function getTodayDiet(dayName){
 
 
 // ─────────────────────────────────────────────────────
-// GYM DATA
+// GYM DATA — each muscle group trained 2x/week
+// Husband: fatty liver grade 1 + kidney stones — fat loss + muscle, more cardio
+// Wife: PCOS — more cardio/HIIT + strength 2x/week per muscle, insulin focus
 // ─────────────────────────────────────────────────────
 const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
 const ABBR=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const SUBS=['Recovery','Chest','Back','Legs','Shoulders','Glutes','Full Body'];
+const SUBS=['Recovery','Push','Pull','Legs','Push','Pull','Legs+HIIT'];
 
+// PUSH / PULL / LEGS split repeated twice a week = every muscle hits 2x
+// This naturally satisfies "train each part twice a week" for both of you
 const PLAN={
-  Monday:{focus:'Chest + Triceps',note:{wife:'Lighter weight · Controlled movement · 12–15 reps'},exercises:[
-    {name:'Chest Press Machine',you:'3 × 10–12',wife:'3 × 12–15'},
-    {name:'Incline Chest Press',you:'3 × 10',wife:'3 × 12–15'},
-    {name:'Pec Deck Fly',you:'3 × 12',wife:'3 × 12–15'},
-    {name:'Tricep Pushdown',you:'3 × 12',wife:'3 × 12–15'},
-    {name:'Overhead Tricep Extension',you:'3 × 12',wife:'3 × 12–15'},
-  ]},
-  Tuesday:{focus:'Back + Biceps',note:{wife:'Same structure · 12–15 reps'},exercises:[
-    {name:'Lat Pulldown',you:'3 × 10',wife:'3 × 12–15'},
-    {name:'Seated Cable Row',you:'3 × 10',wife:'3 × 12–15'},
-    {name:'Single Arm Row',you:'3 × 10',wife:'3 × 12–15'},
-    {name:'Barbell Curl',you:'3 × 12',wife:'3 × 12–15'},
-    {name:'Hammer Curl',you:'3 × 12',wife:'3 × 12–15'},
-  ]},
-  Wednesday:{focus:'Legs — Quads + Calves',note:{wife:'Extra glute focus · Step Ups added'},exercises:[
-    {name:'Leg Press',you:'4 × 12',wife:'3 × 12–15'},
-    {name:'Leg Extension',you:'3 × 12',wife:'—'},
-    {name:'Walking Lunges',you:'3 × 12',wife:'3 × 12–15'},
-    {name:'Step Ups',you:'—',wife:'3 × 12–15'},
-    {name:'Calf Raise',you:'4 × 15',wife:'3 × 12–15'},
-  ]},
-  Thursday:{focus:'Shoulders + Abs',note:{wife:'Controlled movement · 12–15 reps'},exercises:[
-    {name:'Shoulder Press Machine',you:'3 × 10',wife:'3 × 12–15'},
-    {name:'Lateral Raise',you:'3 × 12',wife:'3 × 12–15'},
-    {name:'Front Raise',you:'3 × 12',wife:'3 × 12–15'},
-    {name:'Face Pull',you:'3 × 12',wife:'3 × 12–15'},
-    {name:'Plank',you:'3 × 45 sec',wife:'3 × 45 sec'},
-    {name:'Crunches',you:'3 × 20',wife:'3 × 12–15'},
-  ]},
-  Friday:{focus:'Hamstrings + Glutes + Core',note:{wife:'Priority glute day! Hip Thrust 4 sets'},exercises:[
-    {name:'Romanian Deadlift',you:'3 × 10',wife:'—'},
-    {name:'Leg Curl',you:'3 × 12',wife:'3 × 12'},
-    {name:'Hip Thrust',you:'3 × 12',wife:'4 × 12'},
-    {name:'Bulgarian Split Squat',you:'—',wife:'3 × 10'},
-    {name:'Glute Kickback',you:'—',wife:'3 × 15'},
-    {name:'Hanging Knee Raise',you:'3 × 15',wife:'—'},
-    {name:'Plank',you:'3 × 60 sec',wife:'3 × 45 sec'},
-  ]},
-  Saturday:{focus:'Light Full Body',note:{wife:'Circuit style — 3 rounds continuous'},exercises:[
-    {name:'Goblet Squat',you:'3 × 12',wife:'3 rounds'},
-    {name:'Push Ups',you:'3 × 12',wife:'3 rounds'},
-    {name:'Dumbbell Row',you:'3 × 12',wife:'3 rounds'},
-    {name:'Shoulder Press',you:'3 × 10',wife:'3 rounds'},
-    {name:'Lunges',you:'3 × 10',wife:'3 rounds'},
-    {name:'Plank',you:'3 × 45 sec',wife:'3 rounds'},
-  ]},
+  Monday:{
+    focus:'Push — Chest, Shoulders, Triceps',
+    note:{
+      husband:'Fat-loss focus: keep rest short (45-60 sec) to keep heart rate up — helps liver fat too.',
+      wife:'PCOS-friendly: moderate weight, controlled tempo. Insulin sensitivity improves with full-body engagement.'
+    },
+    exercises:[
+      {name:'Chest Press Machine',       you:'3 × 12', wife:'3 × 15', tip:'Sit upright, push straight ahead, bring handles back slowly'},
+      {name:'Incline Dumbbell Press',    you:'3 × 10', wife:'3 × 12', tip:'Bench at 30–45°. Lower dumbbells to chest level, press up'},
+      {name:'Shoulder Press Machine',    you:'3 × 12', wife:'3 × 15', tip:'Adjust seat so handles are at shoulder height. Press straight up'},
+      {name:'Dumbbell Lateral Raise',    you:'3 × 12', wife:'3 × 15', tip:'Slight bend in elbow. Raise arms to shoulder height, no higher'},
+      {name:'Tricep Pushdown (Cable)',   you:'3 × 12', wife:'3 × 15', tip:'Elbows stay at sides. Push bar down fully, squeeze at bottom'},
+      {name:'Cardio (incline walk)',     you:'15 min', wife:'20 min', tip:'5-6% incline, brisk pace. Burns fat without joint stress', special:true},
+    ]
+  },
+  Tuesday:{
+    focus:'Pull — Back, Biceps + Cardio',
+    note:{
+      husband:'Pull with elbows not hands. Add the cardio block — directly reduces liver fat over time.',
+      wife:'PCOS HIIT day: the interval cardio at the end is proven to improve insulin resistance better than steady cardio alone.'
+    },
+    exercises:[
+      {name:'Lat Pulldown Machine',      you:'3 × 12', wife:'3 × 15', tip:'Grip wide, lean back slightly, pull bar to upper chest'},
+      {name:'Seated Cable Row',          you:'3 × 12', wife:'3 × 15', tip:'Sit straight, pull handle to belly button, squeeze back'},
+      {name:'Dumbbell Row (1 arm)',      you:'3 × 10', wife:'3 × 12', tip:'Knee on bench, pull dumbbell to hip, elbow goes straight up'},
+      {name:'Dumbbell Bicep Curl',       you:'3 × 12', wife:'3 × 15', tip:'Elbows stay at sides. Curl up slowly, lower even slower'},
+      {name:'Hammer Curl (Dumbbell)',    you:'3 × 12', wife:'3 × 15', tip:'Palms face each other (like hammers). Curl both together'},
+      {name:'HIIT Cardio (cycle/treadmill)',you:'12 min', wife:'15 min', tip:'30 sec fast + 90 sec slow, repeat. Big insulin-sensitivity benefit', special:true},
+    ]
+  },
+  Wednesday:{
+    focus:'Legs — Quads, Hamstrings, Glutes',
+    note:{
+      husband:'Leg training burns the most calories of any session — important for visceral/liver fat.',
+      wife:'Glute focus on step-ups and hip work. Push through heel not toe.'
+    },
+    exercises:[
+      {name:'Leg Press Machine',         you:'4 × 12', wife:'3 × 15', tip:'Feet shoulder-width. Press till legs nearly straight. Lower slow'},
+      {name:'Leg Extension Machine',     you:'3 × 12', wife:'3 × 12', tip:'Sit back fully, extend legs up slowly, lower with control'},
+      {name:'Leg Curl Machine (lying)',  you:'3 × 12', wife:'3 × 12', tip:'Lie face down. Curl heels to butt slowly, lower with control'},
+      {name:'Dumbbell Lunges (in place)',you:'3 × 12', wife:'3 × 15', tip:'Step forward, lower back knee near floor, push back up'},
+      {name:'Calf Raise (machine/step)', you:'4 × 15', wife:'3 × 15', tip:'Heels off edge, rise on toes, hold 1 sec at top'},
+      {name:'Cardio (treadmill)',        you:'15 min', wife:'15 min', tip:'Steady brisk pace, conversational effort', special:true},
+    ]
+  },
+  Thursday:{
+    focus:'Push — Chest, Shoulders, Triceps (2nd hit)',
+    note:{
+      husband:'2nd chest/shoulder session of the week — keeps muscle growth signal active without overtraining.',
+      wife:'Lighter than Monday — this is a maintenance + cardio-priority day for hormone balance.'
+    },
+    exercises:[
+      {name:'Pec Deck Machine (Fly)',    you:'3 × 12', wife:'3 × 15', tip:'Arms slightly bent, bring pads together like hugging a tree'},
+      {name:'Dumbbell Shoulder Press',   you:'3 × 12', wife:'3 × 12', tip:'Seated, dumbbells at ear level, press straight up, lower slow'},
+      {name:'Dumbbell Front Raise',      you:'3 × 12', wife:'3 × 15', tip:'One arm at a time. Raise to eye level, lower slowly'},
+      {name:'Tricep Dumbbell Kickback',  you:'3 × 12', wife:'3 × 15', tip:'Lean on bench, upper arm parallel to floor, extend arm back'},
+      {name:'Plank (forearm)',           you:'3 × 40 sec', wife:'3 × 30 sec', tip:'Body straight like a plank. Breathe. Don\'t let hips sag'},
+      {name:'Cardio (incline walk)',     you:'15 min', wife:'20 min', tip:'5-6% incline, brisk pace — fat-burning zone', special:true},
+    ]
+  },
+  Friday:{
+    focus:'Pull — Back, Biceps (2nd hit) + Core',
+    note:{
+      husband:'2nd back/biceps session. Stay consistent — the cardio block matters as much as the lifting for your liver.',
+      wife:'PCOS HIIT again — two HIIT sessions/week is the sweet spot shown in research for hormone improvement.'
+    },
+    exercises:[
+      {name:'Seated Cable Row',          you:'3 × 12', wife:'3 × 15', tip:'Sit straight, pull handle to belly button, squeeze back'},
+      {name:'Lat Pulldown Machine',      you:'3 × 12', wife:'3 × 15', tip:'Grip wide, lean back slightly, pull bar to upper chest'},
+      {name:'Hammer Curl (Dumbbell)',    you:'3 × 12', wife:'3 × 15', tip:'Palms face each other (like hammers). Curl both together'},
+      {name:'Leg Raise (lying flat)',    you:'3 × 15', wife:'3 × 12', tip:'Lie on floor or bench, raise legs to 90°, lower slowly'},
+      {name:'Crunches (floor)',          you:'3 × 20', wife:'3 × 15', tip:'Hands behind head lightly. Curl up with abs, not neck'},
+      {name:'HIIT Cardio (cycle/treadmill)',you:'12 min', wife:'15 min', tip:'30 sec fast + 90 sec slow, repeat 6-8 times', special:true},
+    ]
+  },
+  Saturday:{
+    focus:'Legs (2nd hit) + Conditioning',
+    note:{
+      husband:'2nd leg session — legs respond well to higher frequency. Keep weight moderate, focus on volume.',
+      wife:'Full circuit style today — keeps cardio high which is the #1 PCOS lever alongside strength.'
+    },
+    exercises:[
+      {name:'Squat (Smith Machine)',     you:'3 × 12', wife:'3 × 12', tip:'Bar on upper back, squat till thighs parallel to floor, push up'},
+      {name:'Hip Thrust (with dumbbell)',you:'3 × 12', wife:'4 × 12', tip:'Upper back on bench, dumbbell on hips, drive hips up, squeeze'},
+      {name:'Step Ups (with dumbbell)',  you:'3 × 12', wife:'3 × 15', tip:'Step on bench/platform, drive through heel, bring leg up'},
+      {name:'Glute Kickback (cable/machine)',you:'3 × 12', wife:'3 × 15', tip:'Hold cable/machine handle, kick leg back and up, squeeze glute'},
+      {name:'Plank (forearm)',           you:'3 × 50 sec', wife:'3 × 40 sec', tip:'Hold position. Squeeze everything — abs, glutes, thighs'},
+      {name:'Cardio (treadmill/cycle)',  you:'20 min', wife:'20 min', tip:'Steady pace — this is your big weekly fat-loss session', special:true},
+    ]
+  },
   Sunday:'special'
 };
-const WARMUP_ITEMS=['5 min treadmill','Arm circles','Hip rotations','Bodyweight squats','Dynamic stretching'];
+
+const WARMUP_ITEMS=[
+  '5 min treadmill walk (slow pace)',
+  'Arm circles — 10 forward, 10 back',
+  'Hip rotations — hands on hips, 10 each side',
+  'Bodyweight squats — 10 slow reps',
+  'Shoulder rolls — 10 each direction',
+];
 
 const YT={
-  'Chest Press Machine':[['xUm0BiZCWlQ','Chest Press Tutorial','Jeff Nippard'],['DbFgADa2PL8','Machine Chest Press','Gravity Transformation']],
-  'Incline Chest Press':[['DbFgADa2PL8','Incline Press Guide','Gravity Transformation'],['0G5E_xFq4ek','Incline DB Press','Renaissance Periodization']],
-  'Pec Deck Fly':[['Z57CtFmRMxA','Pec Deck Fly Form','ScottHermanFitness'],['TnFHmf8bLLg','Chest Fly Machine','Buff Dudes']],
-  'Tricep Pushdown':[['2-LAMcpzODU','Tricep Pushdown','Jeff Nippard'],['nRiJVZDpdL0','Cable Pushdown Form','Alan Thrall']],
-  'Overhead Tricep Extension':[['nRiJVZDpdL0','Overhead Tricep Ext','Alan Thrall'],['2-LAMcpzODU','Tricep Extension','Jeff Nippard']],
-  'Lat Pulldown':[['CAwf7n6Luuc','Lat Pulldown Tutorial','Jeff Nippard'],['JhIBJ3rJCh8','Wide Grip Pulldown','ScottHermanFitness']],
-  'Seated Cable Row':[['GZbfZ033f74','Seated Cable Row','Jeff Nippard'],['UCXlDaGAMhU','Cable Row Form','Alan Thrall']],
-  'Single Arm Row':[['pYcpY20QaE8','Dumbbell Row Tutorial','Jeff Nippard'],['17YBk7Gu29E','One Arm Row','ScottHermanFitness']],
-  'Barbell Curl':[['kwG2ipFRgfo','Barbell Curl Tutorial','Jeff Nippard'],['NUsedHzBGPc','Bicep Curl Form','Alan Thrall']],
-  'Hammer Curl':[['zC3nLlEvin4','Hammer Curl Guide','ScottHermanFitness'],['kwG2ipFRgfo','Neutral Curl','Jeff Nippard']],
-  'Leg Press':[['IZxyjW7MPJQ','Leg Press Tutorial','Jeff Nippard'],['GvD3kvgQoqg','Leg Press Form','Gravity Transformation']],
-  'Leg Extension':[['YyvSfVjQeL0','Leg Extension Guide','ScottHermanFitness'],['lwACUwPIgT0','Quad Extension','Athlean-X']],
-  'Walking Lunges':[['L8fvypPrzzs','Walking Lunges Form','Jeff Nippard'],['QOVaHwm-Q6U','Lunge Tutorial','ScottHermanFitness']],
-  'Step Ups':[['Zfxm3dSoUiM','Step Up Exercise','ScottHermanFitness'],['L8fvypPrzzs','Box Step Up','Jeff Nippard']],
-  'Calf Raise':[['gwLzBJYoWlA','Calf Raise Tutorial','Jeff Nippard'],['d2GgSoHvIcg','Standing Calf Raise','ScottHermanFitness']],
-  'Shoulder Press Machine':[['qEwKCR5JCog','Overhead Press Guide','Jeff Nippard'],['F3QY5vMz_6I','Shoulder Press Form','Alan Thrall']],
-  'Lateral Raise':[['3VcKaXpzqRo','Lateral Raise Tutorial','Jeff Nippard'],['XPPfnSEATJA','Side Raise Form','Renaissance Periodization']],
-  'Front Raise':[['sOoBHDMnbIM','Front Raise Guide','ScottHermanFitness'],['3VcKaXpzqRo','Delt Front Raise','Jeff Nippard']],
-  'Face Pull':[['rep-qVOkqgk','Face Pull Tutorial','Athlean-X'],['HSoHeSJ4IdM','Cable Face Pull','Jeff Nippard']],
-  'Plank':[['ASdvN_XEl_c','Plank Tutorial','Jeff Nippard'],['pSHjTRCQxIw','Perfect Plank Form','Athlean-X']],
-  'Crunches':[['Xyd_fa5zoEU','Crunches Tutorial','ScottHermanFitness'],['MKmrqcoCZ-M','Ab Crunch Form','Athlean-X']],
-  'Romanian Deadlift':[['JCXUYuzwNrM','RDL Tutorial','Jeff Nippard'],['7gVs7YHO7eA','Romanian Deadlift','Alan Thrall']],
-  'Leg Curl':[['1Tq3QdYUuHs','Leg Curl Machine','ScottHermanFitness'],['YyvSfVjQeL0','Hamstring Curl','Gravity Transformation']],
-  'Hip Thrust':[['xDmFkJxPzeM','Hip Thrust Tutorial','Jeff Nippard'],['SEdqd5HRzFY','Barbell Hip Thrust','ScottHermanFitness']],
-  'Bulgarian Split Squat':[['2C-uNgKwPLE','Bulgarian Split Squat','Jeff Nippard'],['zt5sSjGHgPE','Split Squat Form','Alan Thrall']],
-  'Glute Kickback':[['l_4RTYF74dw','Glute Kickback Guide','ScottHermanFitness'],['xDmFkJxPzeM','Cable Kickback','Gravity Transformation']],
-  'Hanging Knee Raise':[['Pr1ieGZ5ATk','Hanging Knee Raise','ScottHermanFitness'],['ASdvN_XEl_c','Knee Tuck Form','Jeff Nippard']],
-  'Goblet Squat':[['MeIiIdhvXT4','Goblet Squat Tutorial','Jeff Nippard'],['CpHLOdEr1oA','Goblet Squat Form','Alan Thrall']],
-  'Push Ups':[['IODxDxX7oi4','Push Up Tutorial','Jeff Nippard'],['_l3ySVKYVJ8','Perfect Push Up','Athlean-X']],
-  'Dumbbell Row':[['pYcpY20QaE8','Dumbbell Row Form','Jeff Nippard'],['17YBk7Gu29E','DB Row Tutorial','ScottHermanFitness']],
-  'Shoulder Press':[['qEwKCR5JCog','Shoulder Press','Jeff Nippard'],['F3QY5vMz_6I','OHP Form','Alan Thrall']],
-  'Lunges':[['L8fvypPrzzs','Lunge Tutorial','Jeff Nippard'],['QOVaHwm-Q6U','Walking Lunge','ScottHermanFitness']],
-  'Cardio':[['a7DLQxYEMik','Cardio Tips','Gravity Transformation'],['PaRqyMbNFSE','Cardio Guide','Jeff Nippard']],
-  'Brisk Walk / Light Jog':[['a7DLQxYEMik','Walking for Fat Loss','Gravity Transformation']],
-  'Full Body Stretching':[['sTxC3J3M4ds','Full Body Stretch','MadFit']],
-  'Steam Bath':[['y7pIJGQrwPQ','Steam Room Benefits','Doctor Mike']],
+  'Chest Press Machine':        [['xUm0BiZCWlQ','Chest Press Machine Guide','Jeff Nippard'],['DbFgADa2PL8','Machine Chest Press Form','Gravity Transformation']],
+  'Incline Dumbbell Press':     [['DbFgADa2PL8','Incline DB Press Tutorial','Gravity Transformation'],['0G5E_xFq4ek','Incline Press Beginner','ScottHermanFitness']],
+  'Pec Deck Machine (Fly)':     [['Z57CtFmRMxA','Pec Deck Machine Form','ScottHermanFitness'],['TnFHmf8bLLg','Chest Fly Machine','Buff Dudes']],
+  'Tricep Pushdown (Cable)':    [['2-LAMcpzODU','Cable Tricep Pushdown','Jeff Nippard'],['nRiJVZDpdL0','Pushdown Tutorial','Alan Thrall']],
+  'Tricep Dumbbell Kickback':   [['nRiJVZDpdL0','Tricep Kickback Form','Alan Thrall'],['2-LAMcpzODU','DB Kickback Guide','ScottHermanFitness']],
+  'Lat Pulldown Machine':       [['CAwf7n6Luuc','Lat Pulldown Tutorial','Jeff Nippard'],['JhIBJ3rJCh8','Pulldown Beginner Guide','ScottHermanFitness']],
+  'Seated Cable Row':           [['GZbfZ033f74','Seated Cable Row','Jeff Nippard'],['UCXlDaGAMhU','Row Form Guide','Alan Thrall']],
+  'Dumbbell Row (1 arm)':       [['pYcpY20QaE8','One Arm DB Row','Jeff Nippard'],['17YBk7Gu29E','Single Arm Row Form','ScottHermanFitness']],
+  'Dumbbell Bicep Curl':        [['kwG2ipFRgfo','DB Bicep Curl Tutorial','Jeff Nippard'],['NUsedHzBGPc','Curl Form for Beginners','Alan Thrall']],
+  'Hammer Curl (Dumbbell)':     [['zC3nLlEvin4','Hammer Curl Guide','ScottHermanFitness'],['kwG2ipFRgfo','Neutral Grip Curl','Jeff Nippard']],
+  'Leg Press Machine':          [['IZxyjW7MPJQ','Leg Press Beginner Guide','Jeff Nippard'],['GvD3kvgQoqg','Leg Press Machine Form','Gravity Transformation']],
+  'Leg Extension Machine':      [['YyvSfVjQeL0','Leg Extension Machine','ScottHermanFitness'],['lwACUwPIgT0','Quad Extension Guide','Athlean-X']],
+  'Leg Curl Machine (lying)':   [['1Tq3QdYUuHs','Lying Leg Curl Machine','ScottHermanFitness'],['YyvSfVjQeL0','Hamstring Curl Beginner','Gravity Transformation']],
+  'Dumbbell Lunges (in place)': [['L8fvypPrzzs','Lunge Tutorial Beginner','Jeff Nippard'],['QOVaHwm-Q6U','Dumbbell Lunge Form','ScottHermanFitness']],
+  'Step Ups (with dumbbell)':   [['Zfxm3dSoUiM','Step Up Exercise Guide','ScottHermanFitness'],['L8fvypPrzzs','Dumbbell Step Up','Jeff Nippard']],
+  'Calf Raise (machine/step)':  [['gwLzBJYoWlA','Calf Raise Tutorial','Jeff Nippard'],['d2GgSoHvIcg','Calf Raise Beginner','ScottHermanFitness']],
+  'Shoulder Press Machine':     [['qEwKCR5JCog','Shoulder Press Machine','Jeff Nippard'],['F3QY5vMz_6I','Machine Shoulder Press','Alan Thrall']],
+  'Dumbbell Shoulder Press':    [['qEwKCR5JCog','DB Shoulder Press Seated','Jeff Nippard'],['F3QY5vMz_6I','Shoulder Press Form','Alan Thrall']],
+  'Dumbbell Lateral Raise':     [['3VcKaXpzqRo','Lateral Raise Tutorial','Jeff Nippard'],['XPPfnSEATJA','Side Raise Beginner Form','Renaissance Periodization']],
+  'Dumbbell Front Raise':       [['sOoBHDMnbIM','Front Raise Guide','ScottHermanFitness'],['3VcKaXpzqRo','DB Front Raise','Jeff Nippard']],
+  'Plank (forearm)':            [['ASdvN_XEl_c','Forearm Plank Tutorial','Jeff Nippard'],['pSHjTRCQxIw','How to Plank Properly','Athlean-X']],
+  'Crunches (floor)':           [['Xyd_fa5zoEU','Crunches for Beginners','ScottHermanFitness'],['MKmrqcoCZ-M','Ab Crunch Form','Athlean-X']],
+  'Leg Raise (lying flat)':     [['Pr1ieGZ5ATk','Lying Leg Raise Tutorial','ScottHermanFitness'],['ASdvN_XEl_c','Leg Raise Beginner','Jeff Nippard']],
+  'Hip Thrust (with dumbbell)': [['xDmFkJxPzeM','Hip Thrust Tutorial','Jeff Nippard'],['SEdqd5HRzFY','Dumbbell Hip Thrust','ScottHermanFitness']],
+  'Glute Kickback (cable/machine)':[['l_4RTYF74dw','Glute Kickback Form','ScottHermanFitness'],['xDmFkJxPzeM','Cable Glute Kickback','Gravity Transformation']],
+  'Squat (Smith Machine)':      [['MeIiIdhvXT4','Smith Machine Squat','Jeff Nippard'],['CpHLOdEr1oA','Smith Machine Beginner','Alan Thrall']],
+  'Cardio (incline walk)':      [['a7DLQxYEMik','Incline Walking for Fat Loss','Gravity Transformation'],['PaRqyMbNFSE','Treadmill Incline Guide','Jeff Nippard']],
+  'HIIT Cardio (cycle/treadmill)':[['a7DLQxYEMik','HIIT for Beginners','Gravity Transformation'],['PaRqyMbNFSE','HIIT Cardio Guide','Jeff Nippard']],
+  'Cardio (treadmill)':         [['a7DLQxYEMik','Treadmill Cardio Basics','Gravity Transformation']],
+  'Cardio (treadmill/cycle)':   [['a7DLQxYEMik','Steady State Cardio Guide','Gravity Transformation']],
+  'Brisk Walk / Light Jog':     [['a7DLQxYEMik','Walking for Fat Loss','Gravity Transformation']],
+  'Full Body Stretching':       [['sTxC3J3M4ds','Full Body Stretch Routine','MadFit']],
+  'Steam Bath':                 [['y7pIJGQrwPQ','Steam Room Benefits','Doctor Mike']],
 };
 
 // ─────────────────────────────────────────────────────
@@ -840,6 +940,22 @@ function toggleCardio(day){
   }
   updateProgress();
 }
+function setWater(day, count){
+  var st = getState(day);
+  st.water = (st.water === count) ? count - 1 : count; // tap same glass to undo
+  if(st.water < 0) st.water = 0;
+  saveChecked();
+  var wrap = document.getElementById('waterGlasses');
+  if(wrap){
+    var glasses = wrap.querySelectorAll('.glass');
+    glasses.forEach(function(g, i){
+      g.classList.toggle('filled', i < st.water);
+    });
+  }
+  var valEl = document.querySelector('.water-val');
+  if(valEl) valEl.textContent = st.water+' / 12 glasses';
+}
+
 function toggleMeal(day, mealKey){
   const st = getState(day);
   if(!st.meals) st.meals = {};
@@ -1031,7 +1147,8 @@ function renderGym(dayName){
     var cards=plan.exercises.map(function(ex,i){
       var val=ex[col], isSkip=val==='—';
       var done=!isSkip&&!!st.ex[ex.name];
-      var sh=isSkip?'<span class="eskip">Not in today\'s plan</span>':'<span class="es '+setCls+'">'+val+'</span>';
+      var tipHtml = ex.tip ? '<div class="ex-tip">💡 '+ex.tip+'</div>' : '';
+      var sh=isSkip?'<span class="eskip">Not in today\'s plan</span>':'<span class="es '+setCls+'">'+val+'</span>'+tipHtml;
       var sn=ex.name.replace(/'/g,"\'");
       var idKey=ex.name.replace(/[^a-zA-Z0-9]/g,'_');
       var cbClick=isSkip?'':'toggleEx(\''+dayName+'\',\''+sn+'\')';
@@ -1090,6 +1207,35 @@ function renderDiet(dayName){
     '<span class="season-icon">'+meta.icon+'</span>'+
     '<div><div class="season-name">'+meta.label+' — Pune</div>'+
     '<div class="season-tip">'+meta.tip+'</div></div></div>');
+
+  // Condition-specific banner (collapsible)
+  var cond = CONDITION_NOTES[currentUser];
+  if(cond){
+    main.insertAdjacentHTML('beforeend',
+      '<div class="cond-card" id="condCard">'+
+      '<div class="cond-hdr" onclick="document.getElementById(\'condCard\').classList.toggle(\'open\')">'+
+      '<span class="cond-icon">'+cond.icon+'</span>'+
+      '<span class="cond-title">'+cond.title+'</span>'+
+      '<span class="cond-chevron">▾</span></div>'+
+      '<div class="cond-body">'+
+      cond.points.map(function(p){return '<div class="cond-point">• '+p+'</div>';}).join('')+
+      '</div></div>');
+  }
+
+  // Water tracker for husband (kidney stones)
+  if(currentUser==='husband'){
+    var st2 = getState(dayName);
+    if(typeof st2.water !== 'number') st2.water = 0;
+    main.insertAdjacentHTML('beforeend',
+      '<div class="water-track">'+
+      '<div class="water-row"><span class="water-label">💧 Water Intake Today</span>'+
+      '<span class="water-val">'+st2.water+' / 12 glasses</span></div>'+
+      '<div class="water-glasses" id="waterGlasses">'+
+      Array.from({length:12}).map(function(_,i){
+        return '<div class="glass '+(i<st2.water?'filled':'')+'" onclick="setWater(\''+dayName+'\','+(i+1)+')"></div>';
+      }).join('')+
+      '</div><div class="water-hint">Tap glasses to track · Important for kidney stone prevention</div></div>');
+  }
 
   // Protein tracker
   main.insertAdjacentHTML('beforeend',
